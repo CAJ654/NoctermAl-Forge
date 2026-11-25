@@ -12,7 +12,10 @@ class Proc {
   String get text => '$out$err'.trim();
 }
 
-/// Shared project/repo context every workspace reads from.
+/// Shared project/repo context every workspace reads from: the directory passed on the command line.
+///
+/// {@category Getting Started}
+/// {@category Configuration & Data}
 class Project {
   Project(this.root);
   final String root;

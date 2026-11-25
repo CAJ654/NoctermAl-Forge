@@ -58,6 +58,18 @@ DartForge keeps its state in `<project>/.dartforge/`:
 
 Add `.dartforge/` to the project's `.gitignore` unless you want to commit them.
 
+## Manual
+
+The full user manual is written as dartdoc topics in [`doc/manual/`](doc/manual/). It covers every key, tool, setting and troubleshooting step. To build and browse it:
+
+```bash
+dart doc                       # writes doc/api/
+dart pub global activate dhttpd && dart pub global run dhttpd --path doc/api
+# open http://localhost:8080 → the "Topics" section in the sidebar
+```
+
+The Markdown files in `doc/manual/` also read fine on GitHub.
+
 ## Development
 
 ```bash

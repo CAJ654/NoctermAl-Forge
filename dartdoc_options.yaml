@@ -1,0 +1,28 @@
+dartdoc:
+  categories:
+    "Getting Started":
+      markdown: doc/manual/01-getting-started.md
+    "Navigation & Keys":
+      markdown: doc/manual/02-navigation.md
+    "Dependencies & SDK":
+      markdown: doc/manual/03-dependencies.md
+    "Repo & Assets":
+      markdown: doc/manual/04-repo-assets.md
+    "Git & History":
+      markdown: doc/manual/05-git.md
+    "CI, Release & Billing":
+      markdown: doc/manual/06-ci-release.md
+    "AI & Sandbox Lab":
+      markdown: doc/manual/07-ai-lab.md
+    "Configuration & Data":
+      markdown: doc/manual/08-configuration.md
+  categoryOrder:
+    - "Getting Started"
+    - "Navigation & Keys"
+    - "Dependencies & SDK"
+    - "Repo & Assets"
+    - "Git & History"
+    - "CI, Release & Billing"
+    - "AI & Sandbox Lab"
+    - "Configuration & Data"
+  showUndocumentedCategories: true

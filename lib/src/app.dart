@@ -23,6 +23,15 @@ class _ToolState {
 
 enum _Mode { normal, input, palette }
 
+/// The DartForge TUI. Run it with `runApp(DartForgeApp(Project(path)))`, as `bin/dartforge.dart` does.
+///
+/// {@category Getting Started}
+/// {@category Navigation & Keys}
+/// {@category Dependencies & SDK}
+/// {@category Repo & Assets}
+/// {@category Git & History}
+/// {@category CI, Release & Billing}
+/// {@category AI & Sandbox Lab}
 class DartForgeApp extends StatefulComponent {
   const DartForgeApp(this.project, {super.key});
   final Project project;
