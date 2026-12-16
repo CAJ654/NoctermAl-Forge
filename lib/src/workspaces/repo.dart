@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
@@ -11,22 +12,35 @@ Workspace repoAssets(Project proj) => Workspace('Repo & Assets', [
       _duplicates(proj),
     ]);
 
+const _assetDirs = ['assets', 'fonts', 'images', 'public', 'static'];
+const _binaryExt = {'.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.ico', '.ttf', '.otf', '.woff', '.woff2',
+    '.zip', '.gz', '.pdf', '.mp3', '.mp4', '.mov', '.exe', '.dll', '.so', '.jar', '.lock'};
+
+/// Text source files outside the asset directories (<1 MB), so any language's references are found.
+Iterable<File> _sources(Project proj) sync* {
+  for (final f in proj.files()) {
+    final rel = proj.rel(f.path);
+    if (_assetDirs.any((d) => rel.startsWith('$d/'))) continue;
+    final dot = rel.lastIndexOf('.');
+    if (dot >= 0 && _binaryExt.contains(rel.substring(dot).toLowerCase())) continue;
+    if (f.lengthSync() < 1000000) yield f;
+  }
+}
+
+String _read(File f) => utf8.decode(f.readAsBytesSync(), allowMalformed: true);
+
 const _imageExt = {'.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp'};
 
 Tool _assets(Project proj) {
-  var source = ''; // concatenated lib/ code + pubspec, rebuilt on load
+  var source = ''; // concatenated project text, rebuilt on load
   return Tool(
     'Asset & Font Auditor',
-    help: 'Files under assets/, fonts/, images/ — largest first. UNUSED = filename never referenced in lib/ or pubspec.yaml.',
+    help: 'Files under assets/, fonts/, images/, public/, static/ — largest first. UNUSED = filename never referenced in any other text file.',
     load: () async {
-      source = [
-        for (final f in proj.files('lib'))
-          if (f.path.endsWith('.dart')) f.readAsStringSync(),
-        if (proj.file('pubspec.yaml').existsSync()) proj.file('pubspec.yaml').readAsStringSync(),
-      ].join('\n');
-      final files = [for (final d in ['assets', 'fonts', 'images']) ...proj.files(d)]
+      source = [for (final f in _sources(proj)) _read(f)].join('\n');
+      final files = [for (final d in _assetDirs) ...proj.files(d)]
         ..sort((a, b) => b.lengthSync().compareTo(a.lengthSync()));
-      if (files.isEmpty) return const [Item('No assets/, fonts/ or images/ directory.', color: dim)];
+      if (files.isEmpty) return const [Item('No assets/, fonts/, images/, public/ or static/ directory.', color: dim)];
       return [
         for (final f in files)
           () {
@@ -43,13 +57,12 @@ Tool _assets(Project proj) {
       if (f == null) return it.label;
       final name = proj.rel(f.path).split('/').last;
       final refs = [
-        for (final src in proj.files('lib'))
-          if (src.path.endsWith('.dart'))
-            for (final (i, l) in src.readAsLinesSync().indexed)
+        for (final src in _sources(proj))
+          for (final (i, l) in _read(src).split('\n').indexed)
               if (l.contains(name)) '  ${proj.rel(src.path)}:${i + 1}  ${l.trim()}'
       ];
       return '${proj.rel(f.path)}\n${fmtBytes(f.lengthSync())}\n\n'
-          '${refs.isEmpty ? 'No references in lib/.' : 'References:\n${refs.take(10).join('\n')}'}';
+          '${refs.isEmpty ? 'No references found.' : 'References:\n${refs.take(10).join('\n')}'}';
     },
     actions: [
       ToolAction('x', 'delete file', confirm: true, (c) async {

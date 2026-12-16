@@ -60,13 +60,13 @@ Tool _reviewer(Project proj, Ai ai) {
 
 Tool _qa(Project proj, Ai ai) {
   final selected = <String>{};
-  const exts = {'.dart', '.md', '.yaml', '.yml', '.json', '.txt'};
+  const binary = {'.png', '.jpg', '.jpeg', '.gif', '.webp', '.ico', '.ttf', '.otf', '.woff', '.woff2', '.zip', '.gz', '.pdf', '.mp3', '.mp4', '.exe', '.dll', '.so', '.jar', '.lock'};
   return Tool(
     'Codebase Q&A',
     help: 'Space toggles files into context; a asks a question about the selected files.',
     load: () async => [
       for (final f in proj.files())
-        if (exts.any(f.path.endsWith) && !f.path.endsWith('pubspec.lock'))
+        if (!binary.any(f.path.toLowerCase().endsWith) && f.lengthSync() < 200000)
           () {
             final rel = proj.rel(f.path);
             return Item('[${selected.contains(rel) ? 'x' : ' '}] $rel', data: rel, color: selected.contains(rel) ? green : fg);

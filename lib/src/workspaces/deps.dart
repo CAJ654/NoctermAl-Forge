@@ -9,11 +9,59 @@ import '../logic.dart';
 String get _home => Platform.environment[Platform.isWindows ? 'USERPROFILE' : 'HOME'] ?? '.';
 String get _localAppData => Platform.environment['LOCALAPPDATA'] ?? _home;
 
-Workspace dependencies(Project proj) => Workspace('Dependencies & SDK', [
-      _pubspec(proj),
-      _fvm(proj),
-      _pubCache(proj),
-    ]);
+Workspace dependencies(Project proj) {
+  final dart = proj.file('pubspec.yaml').existsSync();
+  final tools = [
+    if (dart) _pubspec(proj),
+    if (proj.file('package.json').existsSync()) _npm(proj),
+    if (dart || proj.file('.fvmrc').existsSync()) _fvm(proj),
+    if (dart) _pubCache(proj),
+  ];
+  if (tools.isEmpty) {
+    tools.add(Tool('Dependencies',
+        help: 'Supported manifests: pubspec.yaml (Dart/Flutter), package.json (npm).',
+        load: () async => const [Item('No supported manifest (pubspec.yaml, package.json) here.', color: dim)],
+        inspect: (it) async => it.label));
+  }
+  return Workspace('Dependencies & SDK', tools);
+}
+
+Tool _npm(Project proj) => Tool(
+      'npm Manager',
+      help: 'Dependencies from `npm outdated`. Only outdated packages are listed; yellow = upgrade available.',
+      load: () async {
+        // npm exits 1 when anything is outdated, so parse stdout regardless of exit code.
+        final r = await proj.run('npm', ['outdated', '--json', '--long']);
+        if (r.out.trim().isEmpty) {
+          return [r.code <= 1 ? const Item('All dependencies up to date.', color: green) : Item('npm failed: ${r.text}', color: red)];
+        }
+        final pkgs = jsonDecode(r.out) as Map;
+        String v(Map m, String k) => m[k] as String? ?? '-';
+        return [
+          for (final e in pkgs.entries)
+            () {
+              final m = e.value as Map;
+              return Item('${(e.key as String).padRight(26)} ${v(m, 'current').padRight(10)} → ${v(m, 'latest')}',
+                  data: {'package': e.key, ...m}, color: yellow);
+            }()
+        ];
+      },
+      inspect: (it) async {
+        final m = it.data as Map?;
+        if (m == null) return it.label;
+        return '${m['package']}  (${m['type'] ?? 'dependency'})\n\n'
+            'current  ${m['current'] ?? '-'}\nwanted   ${m['wanted'] ?? '-'}\nlatest   ${m['latest'] ?? '-'}\n\n'
+            'wanted = highest version your semver range allows;\nlatest differing from wanted means a major bump.';
+      },
+      actions: [
+        ToolAction('a', 'add', needsItem: false, prompt: 'package[@version]',
+            (c) async => (await proj.run('npm', ['install', c.input])).text),
+        ToolAction('u', 'upgrade to latest', confirm: true,
+            (c) async => (await proj.run('npm', ['install', '${(c.item!.data as Map)['package']}@latest'])).text),
+        ToolAction('x', 'remove', confirm: true,
+            (c) async => (await proj.run('npm', ['uninstall', (c.item!.data as Map)['package']])).text),
+      ],
+    );
 
 Tool _pubspec(Project proj) => Tool(
       'pubspec Manager',
