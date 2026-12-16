@@ -59,4 +59,12 @@ void main() {
     expect(rebaseTodo(plan, (i) => 'm$i.txt'),
         'pick abc one\nsquash def two\npick fed three\nexec git commit --amend -q -F "m2.txt"\n');
   });
+
+  test('pyDeclared reads pyproject and requirements', () {
+    expect(
+        pyDeclared(
+            pyproject: '[project]\ndependencies=["Requests>=2","numpy[x]==1"]\n[tool.poetry.dependencies]\npython="^3"\nFlask_Cors="^3"\n',
+            requirements: '# c\n-r other.txt\nPyYAML==6\n'),
+        {'requests', 'numpy', 'flask-cors', 'pyyaml'});
+  });
 }

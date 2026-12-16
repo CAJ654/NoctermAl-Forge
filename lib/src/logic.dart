@@ -1,6 +1,8 @@
 /// Pure, UI-free logic shared by the workspaces (unit-tested in test/logic_test.dart).
 library;
 
+import 'package:toml/toml.dart';
+
 /// `git status --porcelain` → (x, y, path).
 List<(String, String, String)> parseStatus(String porcelain) => [
       for (final l in porcelain.split('\n'))
@@ -166,4 +168,44 @@ String rebaseTodo(List<PlanStep> plan, String Function(int i) rewordFile) {
     if (s.reword != null && s.action == 'pick') b.writeln('exec git commit --amend -q -F "${rewordFile(i)}"');
   }
   return b.toString();
+}
+
+String pyNorm(String s) => s.toLowerCase().replaceAll(RegExp(r'[-_.]+'), '-');
+
+final _pyReq = RegExp(r'^\s*([A-Za-z0-9][A-Za-z0-9._-]*)');
+
+/// Normalized package names declared in a pyproject.toml (PEP 621, dependency groups, Poetry) and/or requirements.txt.
+Set<String> pyDeclared({String pyproject = '', String requirements = ''}) {
+  final names = <String>{};
+  void req(Object? s) {
+    final m = s is String ? _pyReq.firstMatch(s) : null;
+    if (m != null) names.add(pyNorm(m.group(1)!));
+  }
+
+  void walk(Object? v) {
+    if (v is List) v.forEach(req);
+    if (v is Map) v.forEach((k, x) => k == 'python' || k == 'include-group' ? null : names.add(pyNorm('$k')));
+  }
+
+  if (pyproject.trim().isNotEmpty) {
+    final doc = TomlDocument.parse(pyproject).toMap();
+    final project = doc['project'] as Map? ?? const {};
+    walk(project['dependencies']);
+    for (final g in (project['optional-dependencies'] as Map? ?? const {}).values) {
+      walk(g);
+    }
+    for (final g in (doc['dependency-groups'] as Map? ?? const {}).values) {
+      walk(g);
+    }
+    final poetry = (doc['tool'] as Map?)?['poetry'] as Map? ?? const {};
+    walk(poetry['dependencies']);
+    walk(poetry['dev-dependencies']);
+    for (final g in (poetry['group'] as Map? ?? const {}).values) {
+      walk((g as Map)['dependencies']);
+    }
+  }
+  for (final l in requirements.split('\n')) {
+    if (!l.trimLeft().startsWith('-') && !l.trimLeft().startsWith('#')) req(l);
+  }
+  return names;
 }

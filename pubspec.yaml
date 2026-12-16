@@ -1,4 +1,4 @@
-name: NoctermAl-Forge
+name: dartforge
 description: NoctermAl-Forge — terminal project, Git & AI release cockpit for Dart/Flutter, built on Nocterm.
 version: 1.0.0
 
@@ -10,6 +10,7 @@ dependencies:
   crypto: ^3.0.8
   nocterm: ^0.9.0
   path: ^1.9.1
+  toml: ^0.18.0
 
 dev_dependencies:
   lints: ^6.0.0

@@ -14,17 +14,61 @@ Workspace dependencies(Project proj) {
   final tools = [
     if (dart) _pubspec(proj),
     if (proj.file('package.json').existsSync()) _npm(proj),
+    if (_pyManifests(proj).isNotEmpty) _pip(proj),
     if (dart || proj.file('.fvmrc').existsSync()) _fvm(proj),
     if (dart) _pubCache(proj),
   ];
   if (tools.isEmpty) {
     tools.add(Tool('Dependencies',
-        help: 'Supported manifests: pubspec.yaml (Dart/Flutter), package.json (npm).',
-        load: () async => const [Item('No supported manifest (pubspec.yaml, package.json) here.', color: dim)],
+        help: 'Supported manifests: pubspec.yaml (Dart/Flutter), package.json (npm), pyproject.toml / requirements.txt (pip).',
+        load: () async => const [Item('No supported manifest (pubspec.yaml, package.json, pyproject.toml, requirements.txt) here.', color: dim)],
         inspect: (it) async => it.label));
   }
   return Workspace('Dependencies & SDK', tools);
 }
+
+List<File> _pyManifests(Project proj) =>
+    [for (final n in ['pyproject.toml', 'requirements.txt']) if (proj.file(n).existsSync()) proj.file(n)];
+
+Tool _pip(Project proj) => Tool(
+      'pip Manager',
+      help: 'Outdated packages from `pip list --outdated`, limited to dependencies declared in pyproject.toml / requirements.txt.\n'
+          'Uses the active Python environment (activate your venv before launching).',
+      load: () async {
+        final r = await proj.run('python', ['-m', 'pip', 'list', '--outdated', '--format=json']);
+        if (!r.ok) return [Item('pip failed: ${r.text}', color: red)];
+        String read(String n) => proj.file(n).existsSync() ? proj.file(n).readAsStringSync() : '';
+        final Set<String> declared;
+        try {
+          declared = pyDeclared(pyproject: read('pyproject.toml'), requirements: read('requirements.txt'));
+        } on Object catch (e) {
+          return [Item('Could not parse manifest: $e', color: red)];
+        }
+        final pkgs = [
+          for (final m in (jsonDecode(r.out) as List).cast<Map>())
+            if (declared.contains(pyNorm(m['name'] as String))) m
+        ];
+        if (pkgs.isEmpty) return const [Item('All declared dependencies up to date.', color: green)];
+        return [
+          for (final m in pkgs)
+            Item('${(m['name'] as String).padRight(26)} ${(m['version'] as String).padRight(10)} → ${m['latest_version']}',
+                data: m, color: yellow)
+        ];
+      },
+      inspect: (it) async {
+        final m = it.data as Map?;
+        if (m == null) return it.label;
+        return '${m['name']}  (${m['latest_filetype'] ?? 'package'})\n\ninstalled  ${m['version']}\nlatest     ${m['latest_version']}';
+      },
+      actions: [
+        ToolAction('a', 'install', needsItem: false, prompt: 'package[==version]',
+            (c) async => (await proj.run('python', ['-m', 'pip', 'install', c.input])).text),
+        ToolAction('u', 'upgrade', confirm: true,
+            (c) async => (await proj.run('python', ['-m', 'pip', 'install', '-U', (c.item!.data as Map)['name']])).text),
+        ToolAction('x', 'uninstall', confirm: true,
+            (c) async => (await proj.run('python', ['-m', 'pip', 'uninstall', '-y', (c.item!.data as Map)['name']])).text),
+      ],
+    );
 
 Tool _npm(Project proj) => Tool(
       'npm Manager',
